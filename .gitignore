@@ -27,3 +27,4 @@ Thumbs.db
 
 # The ordering app in app/: its database is local demo data
 app/data/
+docs/~$*

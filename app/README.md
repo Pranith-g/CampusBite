@@ -93,11 +93,38 @@ With the phone on the same Wi-Fi as the laptop (PowerShell):
 Then open `http://<laptop IP address>:4000` on the phone. Other people on that
 Wi-Fi can reach the app while it runs.
 
+## Put it online (Vercel + Turso)
+
+Vercel runs the server in short-lived pieces, so a database file on disk would
+be wiped. Online, the app uses a free **Turso** database instead (the same kind
+of SQLite database, kept on the internet). On this computer nothing changes: it
+still uses the file in `data/`.
+
+1. **Turso:** create a database at turso.tech. Copy its URL (starts with
+   `libsql://`) and create a token for it.
+2. **Vercel:** Add New → Project → import this GitHub repository. Set
+   **Root Directory** to `app`.
+3. Under **Environment Variables** add:
+
+   | Name | Value |
+   |---|---|
+   | `TURSO_DATABASE_URL` | the Turso URL |
+   | `TURSO_AUTH_TOKEN` | the Turso token |
+   | `CANTEEN_CODE` | a new secret code for owner sign-up |
+   | `TZ_OFFSET_MIN` | `330` (India time) |
+   | `OWNER_PASSWORD` | optional: a new password for the demo owner `canteen` |
+
+4. Press **Deploy**. Tables and the menu are created on the first visit.
+
+The demo owner password and canteen code in `server/seed.js` are public, so
+they are never used online. The demo student accounts are still created.
+
 ## Folders
 
 | Folder | What is in it |
 |---|---|
-| `server/` | Web server, sign-in, orders and the SQLite database |
+| `server/` | Web server, sign-in, orders and the database (SQLite here, Turso online) |
+| `api/` | The entry point Vercel runs for /api requests |
 | `web/` | The screens (React) |
 | `test/` | Server tests |
 | `data/` | The database file, created on first start. Delete it to reset the demo. |
