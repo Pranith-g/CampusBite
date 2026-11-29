@@ -10,7 +10,7 @@ import { createServer } from '../server/app.js';
 import { OWNER, STUDENTS } from '../server/seed.js';
 
 async function start() {
-  const db = openDatabase(':memory:');
+  const db = await openDatabase(':memory:');
   const server = createServer(db, { dist: 'no-such-folder' });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -170,7 +170,7 @@ test('sample orders join the queue under sample names', async (t) => {
   assert.ok(res.data.kitchen.orders.every((o) => o.name.endsWith('(sample)') && o.items.length));
 });
 
-test('a database from the first version is upgraded and keeps its orders', (t) => {
+test('a database from the first version is upgraded and keeps its orders', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'campusbite-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'old.db');
@@ -187,10 +187,10 @@ test('a database from the first version is upgraded and keeps its orders', (t) =
   old.close();
 
   for (let run = 0; run < 2; run++) {       // opening again must change nothing
-    const db = openDatabase(file);
-    assert.deepEqual(db.prepare('SELECT number, slot FROM orders ORDER BY id').all().map((r) => [r.number, r.slot]), [[101, 0], [102, 1]]);
-    assert.equal(db.prepare('SELECT photo FROM menu_items WHERE id = 1').get().photo, 'masala-dosa');
-    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM owners').get().n, 1);
+    const db = await openDatabase(file);
+    assert.deepEqual((await db.prepare('SELECT number, slot FROM orders ORDER BY id').all()).map((r) => [r.number, r.slot]), [[101, 0], [102, 1]]);
+    assert.equal((await db.prepare('SELECT photo FROM menu_items WHERE id = 1').get()).photo, 'masala-dosa');
+    assert.equal((await db.prepare('SELECT COUNT(*) AS n FROM owners').get()).n, 1);
     db.close();
   }
 });

@@ -80,10 +80,11 @@ function serveFile(req, res, dist) {
   createReadStream(file).pipe(res);
 }
 
-export function createServer(db, options) {
+// The request handler on its own, for hosts that bring their own server (Vercel).
+export function createHandler(db, options) {
   const students = createAuth(db, 'student');
   const owners = createAuth(db, 'owner');
-  const dist = resolve(options.dist);
+  const dist = options.dist ? resolve(options.dist) : null;
   const ownerSignUp = createOwnerSignUp(db, options.canteenCode || CANTEEN_CODE);
 
   // The canteen owner's routes. Only an owner sign-in opens them.
@@ -92,48 +93,48 @@ export function createServer(db, options) {
 
     if (route === 'POST /api/owner/sign-in') {
       const { username, password } = await readBody(req);
-      const session = owners.signIn(username, password);
+      const session = await owners.signIn(username, password);
       return send(res, 200, { owner: session.user }, { 'Set-Cookie': cookie(req, OWNER_COOKIE, session.token, session.maxAge) });
     }
     // Needs the canteen code. Signs the new owner in straight away.
     if (route === 'POST /api/owner/sign-up') {
-      const { username, password } = ownerSignUp(await readBody(req));
-      const session = owners.signIn(username, password);
+      const { username, password } = await ownerSignUp(await readBody(req));
+      const session = await owners.signIn(username, password);
       return send(res, 201, { owner: session.user }, { 'Set-Cookie': cookie(req, OWNER_COOKIE, session.token, session.maxAge) });
     }
     if (route === 'POST /api/owner/sign-out') {
       await readBody(req);
-      owners.signOut(token);
+      await owners.signOut(token);
       return send(res, 200, {}, { 'Set-Cookie': cookie(req, OWNER_COOKIE, '', 0) });
     }
-    if (route === 'GET /api/owner/me') return send(res, 200, { owner: owners.userFor(token) });
+    if (route === 'GET /api/owner/me') return send(res, 200, { owner: await owners.userFor(token) });
 
-    if (!owners.userFor(token)) throw new AppError(401, 'Please sign in as the canteen owner.');
+    if (!(await owners.userFor(token))) throw new AppError(401, 'Please sign in as the canteen owner.');
 
-    if (route === 'GET /api/owner/state') return send(res, 200, ownerState(db));
+    if (route === 'GET /api/owner/state') return send(res, 200, await ownerState(db));
     // Each action answers with the new state, so the screen updates at once.
     if (route === 'POST /api/owner/ready') {
-      markReady(db, (await readBody(req)).token);
-      return send(res, 200, ownerState(db));
+      await markReady(db, (await readBody(req)).token);
+      return send(res, 200, await ownerState(db));
     }
     if (route === 'POST /api/owner/hand-over') {
-      handOver(db, (await readBody(req)).token);
-      return send(res, 200, ownerState(db));
+      await handOver(db, (await readBody(req)).token);
+      return send(res, 200, await ownerState(db));
     }
     if (route === 'POST /api/owner/ran-out') {
-      const done = markRanOut(db, await readBody(req));
-      return send(res, 200, { ...ownerState(db), done });
+      const done = await markRanOut(db, await readBody(req));
+      return send(res, 200, { ...(await ownerState(db)), done });
     }
-    if (route === 'GET /api/owner/summary') return send(res, 200, ownerSummary(db));
-    if (route === 'GET /api/owner/stock') return send(res, 200, { items: listStock(db) });
+    if (route === 'GET /api/owner/summary') return send(res, 200, await ownerSummary(db));
+    if (route === 'GET /api/owner/stock') return send(res, 200, { items: await listStock(db) });
     if (route === 'POST /api/owner/stock') {
-      updateStock(db, await readBody(req));
-      return send(res, 200, { items: listStock(db) });
+      await updateStock(db, await readBody(req));
+      return send(res, 200, { items: await listStock(db) });
     }
     if (route === 'POST /api/owner/sample-orders') {
       await readBody(req);
-      addSampleOrders(db);
-      return send(res, 200, ownerState(db));
+      await addSampleOrders(db);
+      return send(res, 200, await ownerState(db));
     }
     throw new AppError(404, 'No such API route.');
   }
@@ -146,59 +147,64 @@ export function createServer(db, options) {
 
     if (route === 'POST /api/sign-in') {
       const { usn, pin } = await readBody(req);
-      const session = students.signIn(usn, pin);
+      const session = await students.signIn(usn, pin);
       return send(res, 200, { student: session.user }, { 'Set-Cookie': cookie(req, STUDENT_COOKIE, session.token, session.maxAge) });
     }
     if (route === 'POST /api/sign-up') {
-      const { usn, pin } = registerStudent(db, await readBody(req));
-      const session = students.signIn(usn, pin);
+      const { usn, pin } = await registerStudent(db, await readBody(req));
+      const session = await students.signIn(usn, pin);
       return send(res, 201, { student: session.user }, { 'Set-Cookie': cookie(req, STUDENT_COOKIE, session.token, session.maxAge) });
     }
     if (route === 'POST /api/sign-out') {
       await readBody(req);
-      students.signOut(token);
+      await students.signOut(token);
       return send(res, 200, {}, { 'Set-Cookie': cookie(req, STUDENT_COOKIE, '', 0) });
     }
-    if (route === 'GET /api/me') return send(res, 200, { student: students.userFor(token) });
-    if (route === 'GET /api/board') return send(res, 200, board(db));
+    if (route === 'GET /api/me') return send(res, 200, { student: await students.userFor(token) });
+    if (route === 'GET /api/board') return send(res, 200, await board(db));
     if (route === 'GET /api/menu') {
-      return send(res, 200, { items: listMenu(db), combos: listCombos(db), maxQty: MAX_QTY, cooks: COOKS, load: kitchenLoad(db) });
+      return send(res, 200, { items: await listMenu(db), combos: await listCombos(db), maxQty: MAX_QTY, cooks: COOKS, load: await kitchenLoad(db) });
     }
 
     // Everything below needs a signed-in student.
-    const student = students.userFor(token);
+    const student = await students.userFor(token);
     if (!student) throw new AppError(401, 'Please sign in.');
 
-    if (route === 'POST /api/quote') return send(res, 200, quote(db, (await readBody(req)).items));
+    if (route === 'POST /api/quote') return send(res, 200, await quote(db, (await readBody(req)).items));
     if (route === 'POST /api/orders') {
       const body = await readBody(req);
-      return send(res, 201, { order: placeOrder(db, student, body) });
+      return send(res, 201, { order: await placeOrder(db, student, body) });
     }
-    if (route === 'GET /api/favourites') return send(res, 200, { ids: favourites(db, student.id) });
-    if (route === 'POST /api/favourites') return send(res, 200, { ids: setFavourite(db, student.id, await readBody(req)) });
+    if (route === 'GET /api/favourites') return send(res, 200, { ids: await favourites(db, student.id) });
+    if (route === 'POST /api/favourites') return send(res, 200, { ids: await setFavourite(db, student.id, await readBody(req)) });
     if (route === 'GET /api/orders') {
-      return send(res, 200, { orders: listOrders(db, student), wallet: walletBalance(db, student.id) });
+      return send(res, 200, { orders: await listOrders(db, student), wallet: await walletBalance(db, student.id) });
     }
     const refund = req.method === 'POST' && path.match(/^\/api\/refunds\/(\d{1,12})$/);
     if (refund) {
-      chooseRefund(db, student, Number(refund[1]), (await readBody(req)).method);
-      return send(res, 200, { orders: listOrders(db, student), wallet: walletBalance(db, student.id) });
+      await chooseRefund(db, student, Number(refund[1]), (await readBody(req)).method);
+      return send(res, 200, { orders: await listOrders(db, student), wallet: await walletBalance(db, student.id) });
     }
     const one = req.method === 'GET' && path.match(/^\/api\/orders\/(\d{1,12})$/);
-    if (one) return send(res, 200, { order: getOrder(db, student, Number(one[1])) });
+    if (one) return send(res, 200, { order: await getOrder(db, student, Number(one[1])) });
 
     throw new AppError(404, 'No such API route.');
   }
 
-  return http.createServer(async (req, res) => {
+  return async (req, res) => {
     try {
       const path = req.url.split('?')[0];
       if (path.startsWith('/api/')) await api(req, res, path);
-      else serveFile(req, res, dist);
+      else if (dist) serveFile(req, res, dist);
+      else send(res, 404, { message: 'Not found.' });
     } catch (err) {
       if (err instanceof AppError) return send(res, err.status, { message: err.message });
       console.error(err);
       send(res, 500, { message: 'Something went wrong on the server.' });
     }
-  });
+  };
+}
+
+export function createServer(db, options) {
+  return http.createServer(createHandler(db, options));
 }

@@ -6,7 +6,7 @@ import { createServer } from '../server/app.js';
 import { CANTEEN_CODE, OWNER, STUDENTS } from '../server/seed.js';
 
 async function start(options = {}) {
-  const db = openDatabase(':memory:');
+  const db = await openDatabase(':memory:');
   const server = createServer(db, { dist: 'no-such-folder', ...options });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const base = `http://127.0.0.1:${server.address().port}`;

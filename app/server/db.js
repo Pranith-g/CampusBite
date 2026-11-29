@@ -1,7 +1,7 @@
-// The database: one SQLite file, using the SQLite that is built into Node.
-// If the file does not exist yet it is created and filled with the demo data.
-// An older file is upgraded in place, so saved orders are kept.
-import { DatabaseSync } from 'node:sqlite';
+// The database. On this computer it is one SQLite file (Node's built-in SQLite);
+// online it is a Turso database (see sql.js). Missing tables and demo data are
+// added when it opens, and an older file is upgraded in place, so saved orders are kept.
+import { connect, isRemote } from './sql.js';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { hashPin } from './auth.js';
@@ -103,26 +103,27 @@ const ADDED_COLUMNS = {
   orders: { slot: 'INTEGER NOT NULL DEFAULT 0', ready_at: 'INTEGER', collected_at: 'INTEGER', label: 'TEXT', discount: 'INTEGER NOT NULL DEFAULT 0', note: 'TEXT' },
 };
 
-export function openDatabase(file) {
-  if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
-  const db = new DatabaseSync(file);
-  db.exec('PRAGMA foreign_keys = ON');
-  db.exec(SCHEMA);
-  upgrade(db);
-  seed(db);
+// Open the database (a file path, ':memory:', or a Turso URL), create any
+// missing tables and columns, and add the demo data that is missing.
+export async function openDatabase(target, authToken = process.env.TURSO_AUTH_TOKEN) {
+  if (target !== ':memory:' && !isRemote(target)) mkdirSync(dirname(target), { recursive: true });
+  const db = await connect(target, authToken);
+  await db.exec(SCHEMA);
+  await upgrade(db);
+  await seed(db, isRemote(target) && !String(target).startsWith('file:'));
   return db;
 }
 
-function upgrade(db) {
-  transaction(db, () => {
+async function upgrade(db) {
+  await transaction(db, async (db) => {
     for (const [table, columns] of Object.entries(ADDED_COLUMNS)) {
-      const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+      const have = new Set((await db.prepare(`PRAGMA table_info(${table})`).all()).map((c) => c.name));
       for (const [name, type] of Object.entries(columns)) {
         if (have.has(name)) continue;
-        db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
+        await db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${type}`);
         // Orders saved before tokens had slots take them in the order placed.
         if (name === 'slot') {
-          db.exec('UPDATE orders SET slot = (SELECT COUNT(*) FROM orders earlier WHERE earlier.id < orders.id) % 50');
+          await db.exec('UPDATE orders SET slot = (SELECT COUNT(*) FROM orders earlier WHERE earlier.id < orders.id) % 50');
         }
       }
     }
@@ -130,42 +131,47 @@ function upgrade(db) {
 }
 
 // Fill in the demo data that is missing. Existing rows are left alone.
-function seed(db) {
-  const empty = (table) => db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n === 0;
+async function seed(db, online) {
+  const empty = async (table) => (await db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()).n === 0;
 
-  if (empty('menu_items')) {
-    const add = db.prepare('INSERT INTO menu_items (name, section, price, prep_min, photo, about) VALUES (?, ?, ?, ?, ?, ?)');
-    for (const item of MENU) add.run(...item);
-  }
-  const setPhoto = db.prepare('UPDATE menu_items SET photo = ? WHERE name = ? AND photo IS NULL');
-  for (const [name, , , , photo] of MENU) setPhoto.run(photo, name);
-  const setAbout = db.prepare('UPDATE menu_items SET about = ? WHERE name = ? AND about IS NULL');
-  for (const [name, , , , , about] of MENU) setAbout.run(about, name);
-  const setNutrition = db.prepare('UPDATE menu_items SET kcal = ?, protein_g = ? WHERE name = ? AND kcal IS NULL');
-  for (const [name, [kcal, protein]] of Object.entries(NUTRITION)) setNutrition.run(kcal, protein, name);
+  await transaction(db, async (db) => {
+    if (await empty('menu_items')) {
+      const add = db.prepare('INSERT INTO menu_items (name, section, price, prep_min, photo, about) VALUES (?, ?, ?, ?, ?, ?)');
+      for (const item of MENU) await add.run(...item);
+    }
+    // Older databases miss some details. Fill them in only when something is missing.
+    const gaps = (await db.prepare('SELECT COUNT(*) AS n FROM menu_items WHERE photo IS NULL OR about IS NULL').get()).n;
+    if (gaps) {
+      const setPhoto = db.prepare('UPDATE menu_items SET photo = ? WHERE name = ? AND photo IS NULL');
+      for (const [name, , , , photo] of MENU) await setPhoto.run(photo, name);
+      const setAbout = db.prepare('UPDATE menu_items SET about = ? WHERE name = ? AND about IS NULL');
+      for (const [name, , , , , about] of MENU) await setAbout.run(about, name);
+    }
+    const noNutrition = new Set((await db.prepare('SELECT name FROM menu_items WHERE kcal IS NULL').all()).map((r) => r.name));
+    const setNutrition = db.prepare('UPDATE menu_items SET kcal = ?, protein_g = ? WHERE name = ? AND kcal IS NULL');
+    for (const [name, [kcal, protein]] of Object.entries(NUTRITION)) {
+      if (noNutrition.has(name)) await setNutrition.run(kcal, protein, name);
+    }
 
-  if (empty('students')) {
-    const add = db.prepare('INSERT INTO students (usn, name, pin_hash) VALUES (?, ?, ?)');
-    for (const s of STUDENTS) add.run(s.usn, s.name, hashPin(s.pin));
-  }
-  // Sample orders belong to this account. "!" is not a hash, so nobody can sign in to it.
-  db.prepare("INSERT OR IGNORE INTO students (usn, name, pin_hash) VALUES (?, 'Sample order', '!')").run(SAMPLE_USN);
+    if (await empty('students')) {
+      const add = db.prepare('INSERT INTO students (usn, name, pin_hash) VALUES (?, ?, ?)');
+      for (const s of STUDENTS) await add.run(s.usn, s.name, hashPin(s.pin));
+    }
+    // Sample orders belong to this account. "!" is not a hash, so nobody can sign in to it.
+    await db.prepare("INSERT OR IGNORE INTO students (usn, name, pin_hash) VALUES (?, 'Sample order', '!')").run(SAMPLE_USN);
 
-  if (empty('owners')) {
-    db.prepare('INSERT INTO owners (username, name, password_hash) VALUES (?, ?, ?)')
-      .run(OWNER.username, OWNER.name, hashPin(OWNER.password));
-  }
+    // The demo owner. Its password is in the public code, so an online
+    // database gets it only with a new password set in OWNER_PASSWORD.
+    const ownerPassword = process.env.OWNER_PASSWORD || (online ? null : OWNER.password);
+    if (ownerPassword && await empty('owners')) {
+      await db.prepare('INSERT INTO owners (username, name, password_hash) VALUES (?, ?, ?)')
+        .run(OWNER.username, OWNER.name, hashPin(ownerPassword));
+    }
+  });
 }
 
 // Run several changes as one: either all of them are saved or none are.
+// work gets the database to use inside the transaction.
 export function transaction(db, work) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    const result = work();
-    db.exec('COMMIT');
-    return result;
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  return db.transaction(work);
 }

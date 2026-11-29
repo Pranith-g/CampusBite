@@ -18,16 +18,16 @@ function checkName(name) {
   if (!NAME_PATTERN.test(name)) throw new AppError(400, 'Enter your name, 2 to 40 letters.');
 }
 
-export function registerStudent(db, body) {
+export async function registerStudent(db, body) {
   const usn = String(body?.usn ?? '').trim().toUpperCase();
   const name = cleanName(body?.name);
   const pin = String(body?.pin ?? '');
   if (!USN_PATTERN.test(usn)) throw new AppError(400, 'Enter a valid USN: 10 characters like 1DS24CS017.');
   checkName(name);
   if (!/^\d{4,6}$/.test(pin)) throw new AppError(400, 'Choose a PIN of 4 to 6 digits.');
-  const taken = db.prepare('SELECT 1 FROM students WHERE usn = ?').get(usn);
+  const taken = await db.prepare('SELECT 1 FROM students WHERE usn = ?').get(usn);
   if (taken) throw new AppError(409, `An account for ${usn} already exists. Sign in instead.`);
-  db.prepare('INSERT INTO students (usn, name, pin_hash) VALUES (?, ?, ?)').run(usn, name, hashPin(pin));
+  await db.prepare('INSERT INTO students (usn, name, pin_hash) VALUES (?, ?, ?)').run(usn, name, hashPin(pin));
   return { usn, pin };
 }
 
@@ -40,7 +40,7 @@ const sameText = (a, b) => {
 // One counter for the whole server: guessing the code is slowed down.
 export function createOwnerSignUp(db, canteenCode) {
   let wrong = { count: 0, until: 0 };
-  return (body) => {
+  return async (body) => {
     if (wrong.count >= MAX_CODE_TRIES && Date.now() < wrong.until) {
       throw new AppError(429, 'Too many wrong canteen codes. Wait a minute and try again.');
     }
@@ -58,23 +58,23 @@ export function createOwnerSignUp(db, canteenCode) {
     }
     checkName(name);
     if (password.length < 8 || password.length > 100) throw new AppError(400, 'Choose a password of at least 8 characters.');
-    const taken = db.prepare('SELECT 1 FROM owners WHERE username = ?').get(username);
+    const taken = await db.prepare('SELECT 1 FROM owners WHERE username = ?').get(username);
     if (taken) throw new AppError(409, `The username ${username} is taken. Choose another.`);
-    db.prepare('INSERT INTO owners (username, name, password_hash) VALUES (?, ?, ?)').run(username, name, hashPin(password));
+    await db.prepare('INSERT INTO owners (username, name, password_hash) VALUES (?, ?, ?)').run(username, name, hashPin(password));
     return { username, password };
   };
 }
 
 // Favourite dishes, one row per student and dish.
-export function favourites(db, studentId) {
-  return db.prepare('SELECT item_id AS id FROM favourites WHERE student_id = ? ORDER BY item_id').all(studentId).map((r) => r.id);
+export async function favourites(db, studentId) {
+  return (await db.prepare('SELECT item_id AS id FROM favourites WHERE student_id = ? ORDER BY item_id').all(studentId)).map((r) => r.id);
 }
 
-export function setFavourite(db, studentId, body) {
+export async function setFavourite(db, studentId, body) {
   const { itemId, favourite } = body ?? {};
   if (!Number.isInteger(itemId) || typeof favourite !== 'boolean') throw new AppError(400, 'Which dish?');
-  if (!db.prepare('SELECT 1 FROM menu_items WHERE id = ?').get(itemId)) throw new AppError(404, 'That dish is not on the menu.');
-  if (favourite) db.prepare('INSERT OR IGNORE INTO favourites (student_id, item_id) VALUES (?, ?)').run(studentId, itemId);
-  else db.prepare('DELETE FROM favourites WHERE student_id = ? AND item_id = ?').run(studentId, itemId);
+  if (!(await db.prepare('SELECT 1 FROM menu_items WHERE id = ?').get(itemId))) throw new AppError(404, 'That dish is not on the menu.');
+  if (favourite) await db.prepare('INSERT OR IGNORE INTO favourites (student_id, item_id) VALUES (?, ?)').run(studentId, itemId);
+  else await db.prepare('DELETE FROM favourites WHERE student_id = ? AND item_id = ?').run(studentId, itemId);
   return favourites(db, studentId);
 }

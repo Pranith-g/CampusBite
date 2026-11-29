@@ -10,7 +10,7 @@ import { createServer } from '../server/app.js';
 import { OWNER, START_QTY, STUDENTS } from '../server/seed.js';
 
 async function start() {
-  const db = openDatabase(':memory:');
+  const db = await openDatabase(':memory:');
   const server = createServer(db, { dist: 'no-such-folder' });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -122,7 +122,7 @@ test('sample orders use only what is available', async (t) => {
   assert.equal((await app.owner('POST', '/api/owner/sample-orders', {})).status, 409);
 });
 
-test('a database saved before stock existed is upgraded', (t) => {
+test('a database saved before stock existed is upgraded', async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'campusbite-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'old.db');
@@ -132,8 +132,8 @@ test('a database saved before stock existed is upgraded', (t) => {
     INSERT INTO menu_items VALUES (1, 'Masala dosa', 'Meals', 45, 6, 'masala-dosa');
   `);
   old.close();
-  const db = openDatabase(file);
-  const row = db.prepare('SELECT start_qty, left_qty, sold_out FROM menu_items WHERE id = 1').get();
+  const db = await openDatabase(file);
+  const row = await db.prepare('SELECT start_qty, left_qty, sold_out FROM menu_items WHERE id = 1').get();
   assert.deepEqual({ ...row }, { start_qty: START_QTY, left_qty: START_QTY, sold_out: 0 });
   db.close();
 });

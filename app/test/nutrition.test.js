@@ -9,9 +9,9 @@ import { openDatabase } from '../server/db.js';
 import { listMenu } from '../server/orders.js';
 import { MENU, NUTRITION } from '../server/seed.js';
 
-test('every dish on the menu has calories and protein', () => {
-  const db = openDatabase(':memory:');
-  const menu = listMenu(db);
+test('every dish on the menu has calories and protein', async () => {
+  const db = await openDatabase(':memory:');
+  const menu = await listMenu(db);
   assert.equal(menu.length, MENU.length);
   for (const dish of menu) {
     assert.deepEqual([dish.kcal, dish.protein], NUTRITION[dish.name], dish.name);
@@ -20,14 +20,14 @@ test('every dish on the menu has calories and protein', () => {
   db.close();
 });
 
-test('the high-protein dishes are the thali, chole bhature and paneer roll', () => {
-  const db = openDatabase(':memory:');
-  const high = listMenu(db).filter((d) => d.protein >= 15).map((d) => d.name);
+test('the high-protein dishes are the thali, chole bhature and paneer roll', async () => {
+  const db = await openDatabase(':memory:');
+  const high = (await listMenu(db)).filter((d) => d.protein >= 15).map((d) => d.name);
   assert.deepEqual(high, ['Veg thali', 'Chole bhature', 'Paneer roll']);
   db.close();
 });
 
-test('an older database gets the numbers filled in, and owner changes are kept', () => {
+test('an older database gets the numbers filled in, and owner changes are kept', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'cb-nutrition-'));
   const file = join(dir, 'old.db');
   try {
@@ -38,13 +38,14 @@ test('an older database gets the numbers filled in, and owner changes are kept',
     old.exec("INSERT INTO menu_items (name, section, price, prep_min) VALUES ('Masala dosa', 'Meals', 45, 6)");
     old.close();
 
-    let db = openDatabase(file);
-    assert.deepEqual([listMenu(db)[0].kcal, listMenu(db)[0].protein], [380, 8]);
-    db.prepare("UPDATE menu_items SET kcal = 400 WHERE name = 'Masala dosa'").run();
+    let db = await openDatabase(file);
+    const [dosa] = await listMenu(db);
+    assert.deepEqual([dosa.kcal, dosa.protein], [380, 8]);
+    await db.prepare("UPDATE menu_items SET kcal = 400 WHERE name = 'Masala dosa'").run();
     db.close();
 
-    db = openDatabase(file);
-    assert.equal(listMenu(db)[0].kcal, 400);
+    db = await openDatabase(file);
+    assert.equal((await listMenu(db))[0].kcal, 400);
     db.close();
   } finally {
     rmSync(dir, { recursive: true, force: true });

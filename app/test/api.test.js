@@ -6,7 +6,7 @@ import { createServer } from '../server/app.js';
 import { STUDENTS } from '../server/seed.js';
 
 async function start() {
-  const db = openDatabase(':memory:');
+  const db = await openDatabase(':memory:');
   const server = createServer(db, { dist: 'no-such-folder' });
   await new Promise((done) => server.listen(0, '127.0.0.1', done));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -37,7 +37,7 @@ async function start() {
 const order = (extra = {}) => ({
   items: [{ id: 1, qty: 2 }, { id: 11, qty: 1 }], payMethod: 'upi', requestId: crypto.randomUUID(), ...extra,
 });
-const countOrders = (app) => app.db.prepare('SELECT COUNT(*) AS n FROM orders').get().n;
+const countOrders = async (app) => (await app.db.prepare('SELECT COUNT(*) AS n FROM orders').get()).n;
 
 test('menu is public and has the demo items', async (t) => {
   const app = await start(); t.after(app.close);
@@ -61,7 +61,7 @@ test('sign in: wrong PIN is refused, right PIN sets a private cookie', async (t)
 
 test('PINs are stored only as salted hashes', async (t) => {
   const app = await start(); t.after(app.close);
-  const rows = app.db.prepare("SELECT pin_hash FROM students WHERE usn != 'SAMPLE'").all();
+  const rows = await app.db.prepare("SELECT pin_hash FROM students WHERE usn != 'SAMPLE'").all();
   assert.equal(rows.length, STUDENTS.length);
   assert.ok(rows.every((r) => /^[0-9a-f]{32}:[0-9a-f]{64}$/.test(r.pin_hash)));
 });
@@ -118,7 +118,7 @@ test('paying twice with the same request id makes one order', async (t) => {
   const body = order();
   const [a, b] = await Promise.all([call('POST', '/api/orders', body), call('POST', '/api/orders', body)]);
   assert.equal(a.data.order.id, b.data.order.id);
-  assert.equal(countOrders(app), 1);
+  assert.equal(await countOrders(app), 1);
 });
 
 test('bad orders are refused and nothing is saved', async (t) => {
@@ -136,7 +136,7 @@ test('bad orders are refused and nothing is saved', async (t) => {
     order({ requestId: 'x' }),
   ];
   for (const body of bad) assert.equal((await call('POST', '/api/orders', body)).status, 400);
-  assert.equal(countOrders(app), 0);
+  assert.equal(await countOrders(app), 0);
 });
 
 test('a changed price is shown before money is taken', async (t) => {
@@ -144,7 +144,7 @@ test('a changed price is shown before money is taken', async (t) => {
   const call = await app.signedIn();
   const res = await call('POST', '/api/orders', order({ expectedTotal: 5 }));
   assert.equal(res.status, 409);
-  assert.equal(countOrders(app), 0);
+  assert.equal(await countOrders(app), 0);
 });
 
 test('students cannot see each other\'s orders', async (t) => {
