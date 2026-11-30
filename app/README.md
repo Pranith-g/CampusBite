@@ -36,7 +36,11 @@ Then open http://localhost:4000. Sign in with a demo account from
 - Meal combos: when the cart has all the dishes of a combo, the saving comes
   off the total
 - A "How it works" page (http://localhost:4000/#/how) with a small circular
-  queue to try: add orders, mark them ready, cancel one from the middle
+  queue to try: add orders, mark them ready, cancel one from the middle. It is
+  shown as a 3D serving tray (plates drop onto the slot after REAR, the tray
+  turns to bring FRONT round, a spark runs round the rim when REAR wraps to
+  slot 0; drag it to look round). A "Flat dial" button shows the flat version,
+  which is the default for people who turn off animations
 - Pretend payment (no real money) and a token number
 - Estimated time, and how many orders are ahead
 - A live token board
