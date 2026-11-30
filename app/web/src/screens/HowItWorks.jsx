@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { IconArrowLeft, IconToolsKitchen2 } from '@tabler/icons-react';
 import KitchenDial from '../owner/KitchenDial.jsx';
+import QueueTray from './QueueTray.jsx';
 
 // A small circular queue to play with. The real kitchen has 50 slots; 8 are
 // easier to follow. The same three numbers run it: FRONT, REAR and COUNT.
 const CAP = 8;
-const START = { slots: Array(CAP).fill(null), front: 0, rear: -1, count: 0, next: 101, log: [] };
+const START = { slots: Array(CAP).fill(null), front: 0, rear: -1, count: 0, next: 101, log: [], seq: 0, last: null };
+// What just happened, for the serving tray to play.
+const happened = (q, last) => ({ seq: q.seq + 1, last: { id: q.seq + 1, ...last } });
 
 function enqueue(q) {
   if (q.count === CAP) return { ...q, log: [`The queue is full: count = ${CAP}. A new order has to wait for a slot.`, ...q.log] };
@@ -14,6 +17,7 @@ function enqueue(q) {
   slots[rear] = q.next;
   return {
     ...q, slots, rear, count: q.count + 1, next: q.next + 1,
+    ...happened(q, { type: 'enqueue', token: q.next, slot: rear, wrapped: q.rear === CAP - 1 }),
     log: [`Token ${q.next} joins at slot ${rear}:  rear = (${q.rear} + 1) % ${CAP} = ${rear}`, ...q.log],
   };
 }
@@ -26,6 +30,7 @@ function dequeue(q) {
   const front = (q.front + 1) % CAP;
   return {
     ...q, slots, front, count: q.count - 1,
+    ...happened(q, { type: 'dequeue', token, slot: q.front }),
     log: [`Token ${token} is ready and leaves slot ${q.front}:  front = (${q.front} + 1) % ${CAP} = ${front}`, ...q.log],
   };
 }
@@ -41,6 +46,7 @@ function cancel(q, k) {
   const moved = q.count - 1 - k;
   return {
     ...q, slots, rear, count: q.count - 1,
+    ...happened(q, { type: 'cancel', token, slot: (q.front + k) % CAP }),
     log: [`Token ${token} is cancelled. ${moved ? `${moved} ${moved === 1 ? 'order' : 'orders'} behind it move up one slot, and ` : ''}rear = (${q.rear} - 1 + ${CAP}) % ${CAP} = ${rear}`, ...q.log],
   };
 }
@@ -52,8 +58,11 @@ const STEPS = [
   ['Collect it', 'Your phone buzzes and your token turns green on the board. Show it at the counter.'],
 ];
 
+const prefersFlat = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+
 export default function HowItWorks() {
   const [q, setQ] = useState(START);
+  const [view, setView] = useState(() => (prefersFlat() ? 'flat' : 'tray'));
   const inLine = Array.from({ length: q.count }, (_, k) => ({ slot: (q.front + k) % CAP, token: q.slots[(q.front + k) % CAP] }));
   const queue = { capacity: CAP, count: q.count, front: q.front, rear: q.rear, orders: inLine };
 
@@ -87,12 +96,23 @@ export default function HowItWorks() {
 
         <div className="sim">
           <div className="sim-dial">
-            <div className="dial-wrap">
-              <KitchenDial queue={queue} labels />
-              <div className="dial-center">
-                <div className="sim-count num" aria-hidden="true"><b>{q.count}</b></div>
-              </div>
+            <div className="view-switch" role="group" aria-label="How to show the queue">
+              <button className="chip" aria-pressed={view === 'tray'} onClick={() => setView('tray')}>3D tray</button>
+              <button className="chip" aria-pressed={view === 'flat'} onClick={() => setView('flat')}>Flat dial</button>
             </div>
+            {view === 'tray' ? (
+              <>
+                <QueueTray q={q} cap={CAP} event={q.last} />
+                <p className="tray-hint">Drag the tray to look round it.</p>
+              </>
+            ) : (
+              <div className="dial-wrap">
+                <KitchenDial queue={queue} labels />
+                <div className="dial-center">
+                  <div className="sim-count num" aria-hidden="true"><b>{q.count}</b></div>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="sim-side">

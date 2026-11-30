@@ -1,0 +1,108 @@
+/* ---------- How it works: the circular queue as a 3D serving tray ---------- */
+/* Registered so the browser can animate them; every part of the tray reads them. */
+@property --spin { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+@property --a { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+@property --yaw { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+@property --tilt { syntax: '<angle>'; inherits: true; initial-value: 58deg; }
+
+.view-switch { display: flex; gap: 8px; justify-content: center; margin-bottom: 8px; }
+.tray-hint { text-align: center; font-size: 13px; color: var(--ink-3); margin-top: 4px; }
+.tray-scene {
+  --tilt: 58deg; --yaw: 0deg; --R: 29cqw; --plate: 15cqw;
+  container-type: inline-size; position: relative; width: min(100%, 440px); aspect-ratio: 10 / 8; margin: 0 auto;
+  perspective: 1100px; perspective-origin: 50% 20%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  transition: --yaw .7s cubic-bezier(0.34, 1.56, 0.64, 1), --tilt .7s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.tray-scene.dragging { cursor: grabbing; transition: none; }
+.tray {
+  position: absolute; left: 7%; top: -1%; width: 86%; aspect-ratio: 1; border-radius: 50%; transform-style: preserve-3d;
+  transform: rotateX(var(--tilt)) rotateZ(calc(var(--spin) + var(--yaw)));
+  transition: --spin .9s cubic-bezier(0.77, 0, 0.175, 1);
+}
+.tray > div, .tray-place, .plate, .plate-in { transform-style: preserve-3d; }
+.tray-shadow, .tray-base, .tray-top, .tray-comet { position: absolute; inset: 0; border-radius: 50%; }
+.tray-shadow { transform: translateZ(-34px) scale(1.04); background: rgba(0, 0, 0, .6); filter: blur(18px); }
+.tray-base { transform: translateZ(-14px); background: #120c08; box-shadow: inset 0 0 0 1.2cqw #3d2f22; }
+.tray-base::before { content: ""; position: absolute; inset: 0; border-radius: 50%; transform: translateZ(7px); background: #1b130d; box-shadow: inset 0 0 0 1.2cqw #4a3a2a; }
+.tray-top {
+  background: radial-gradient(circle at 38% 30%, #5d4b37 0%, #3b2f23 42%, #261d15 72%, #1e1711 100%);
+  box-shadow: inset 0 0 0 .7cqw #7a6650, inset 0 0 0 1.8cqw #2a2119, inset 0 0 0 2.2cqw #5a4a38, inset 0 0 6cqw rgba(0, 0, 0, .55);
+  transition: box-shadow .3s ease;
+}
+.tray-scene.full .tray-top { box-shadow: inset 0 0 0 .7cqw var(--chilli), inset 0 0 0 1.8cqw #2a2119, inset 0 0 0 2.2cqw #5a4a38, inset 0 0 6cqw rgba(0, 0, 0, .55), 0 0 4cqw rgba(236, 91, 66, .45); }
+
+/* REAR wrapped round to slot 0: a spark runs once round the rim and lands on slot 0 */
+.tray-comet { transform: translateZ(3px); animation: comet 1.2s cubic-bezier(0.77, 0, 0.175, 1) both; pointer-events: none; }
+.tray-comet::before, .tray-comet::after {
+  content: ""; position: absolute; left: 50%; top: .6cqw; border-radius: 50%;
+  width: 3cqw; height: 3cqw; margin-left: -1.5cqw; background: #ffe6b0;
+  box-shadow: 0 0 2cqw 1cqw var(--turmeric), 0 0 7cqw 2.5cqw rgba(240, 165, 49, .55);
+}
+/* a fainter spark just behind it, as a tail */
+.tray-comet::after { width: 2cqw; height: 2cqw; margin-left: -1cqw; opacity: .45; transform-origin: 1cqw 42.4cqw; rotate: -9deg; }
+@keyframes comet { 0% { rotate: 0deg; opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { rotate: 360deg; opacity: 0; } }
+
+/* every place on the rim and every plate sits at its own angle */
+.tray-place, .plate { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transform: rotateZ(var(--a)) translateY(calc(-1 * var(--R))); }
+.plate { transition: --a .55s cubic-bezier(0.77, 0, 0.175, 1); }
+.well, .dish { position: absolute; width: var(--plate); height: var(--plate); left: calc(var(--plate) / -2); top: calc(var(--plate) / -2); border-radius: 50%; }
+.well { background: rgba(0, 0, 0, .28); box-shadow: inset 0 .4cqw 1cqw rgba(0, 0, 0, .55), 0 0 0 .3cqw rgba(255, 240, 220, .05); }
+.dish {
+  background:
+    radial-gradient(circle at 46% 44%, var(--food) 0 22%, color-mix(in srgb, var(--food) 70%, #000) 30%, transparent 33%),
+    radial-gradient(circle at 40% 35%, #f6f1ea 0%, #d9d2c7 38%, #aaa297 66%, #7f786e 100%);
+  box-shadow: inset 0 0 0 .9cqw rgba(255, 255, 255, .22), 0 .8cqw 1.4cqw rgba(0, 0, 0, .5);
+  transform: translateZ(2px);
+}
+.plate.front .dish { box-shadow: inset 0 0 0 .9cqw rgba(255, 255, 255, .22), 0 0 0 .6cqw var(--turmeric), 0 0 4cqw rgba(240, 165, 49, .65); }
+
+/* labels stand up and face you, whichever way the tray has turned */
+.bill {
+  position: absolute; left: 0; top: 0; transform-origin: 0 0; white-space: nowrap;
+  transform: rotateZ(calc(-1 * (var(--a) + var(--spin) + var(--yaw)))) rotateX(calc(-1 * var(--tilt))) translate(-50%, -100%);
+}
+.tag { display: grid; justify-items: center; padding: .35em .6em .3em; border-radius: 8px; background: var(--ink); color: var(--turmeric-ink); font-size: clamp(12px, 4.2cqw, 18px); line-height: 1; box-shadow: 0 6px 14px rgba(0, 0, 0, .5); margin-top: -1.2cqw; }
+.tag b { font-weight: 800; font-stretch: 75%; color: inherit; }
+.tag small { font-size: .5em; font-weight: 800; letter-spacing: .08em; margin-top: .2em; }
+.plate.front .tag { background: var(--turmeric); }
+.tray-ix { top: calc(-1 * (var(--plate) / 2 + 4.2cqw)); font-size: clamp(10px, 3.2cqw, 14px); color: var(--ink-3); font-weight: 700; }
+.tray-count { left: 50%; top: 50%; display: grid; justify-items: center; line-height: 1; transform: rotateZ(calc(-1 * (var(--spin) + var(--yaw)))) rotateX(calc(-1 * var(--tilt))) translate(-50%, -100%) translateY(-1cqw); }
+.tray-count b { font-size: 12cqw; font-weight: 800; font-stretch: 70%; color: var(--turmeric); text-shadow: 0 6px 18px rgba(0, 0, 0, .7); }
+.tray-count span { font-size: clamp(11px, 3.4cqw, 15px); color: var(--ink-2); font-weight: 700; }
+
+/* a new order: the plate drops onto its place and bounces once */
+.plate-in { animation: plate-drop .7s cubic-bezier(0.23, 1, 0.32, 1) backwards; }
+@keyframes plate-drop {
+  0% { transform: translateZ(26cqw) scale(.4); }
+  45% { transform: translateZ(0) scale(1.05); }
+  68% { transform: translateZ(4cqw) scale(1); }
+  100% { transform: translateZ(0) scale(1); }
+}
+
+/* a little steam from a fresh plate */
+.steam { display: flex; gap: .9cqw; transform: rotateZ(calc(-1 * (var(--a) + var(--spin) + var(--yaw)))) rotateX(calc(-1 * var(--tilt))) translate(-50%, calc(-100% - 6.5cqw)); pointer-events: none; }
+.steam i { width: 1.6cqw; height: 5cqw; border-radius: 2cqw; background: radial-gradient(closest-side, rgba(255, 245, 230, .35), rgba(255, 245, 230, 0)); opacity: 0; animation: steam 1.6s ease-out .55s 2; }
+.steam i:nth-child(2) { animation-delay: .8s; height: 6.5cqw; }
+.steam i:nth-child(3) { animation-delay: 1s; }
+@keyframes steam { 0% { opacity: 0; translate: 0 2cqw; } 30% { opacity: 1; } 100% { opacity: 0; translate: .8cqw -3.5cqw; } }
+
+/* marked ready: the plate slides off the front of the tray */
+.plate.ghost { transition: none; pointer-events: none; }
+.plate.ghost.leave .plate-in { animation: plate-leave .75s cubic-bezier(0.77, 0, 0.175, 1) both; }
+@keyframes plate-leave {
+  0% { transform: none; opacity: 1; }
+  35% { transform: translateZ(5cqw) scale(1.06); opacity: 1; }
+  100% { transform: translateY(-34cqw) translateZ(12cqw) rotateZ(20deg) scale(.8); opacity: 0; }
+}
+
+/* cancelled: the plate vanishes in a puff */
+.plate.ghost.poof .plate-in { animation: plate-poof .45s cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes plate-poof { to { transform: translateZ(3cqw) scale(.2) rotateZ(-40deg); opacity: 0; } }
+.burst { position: absolute; width: var(--plate); height: var(--plate); left: calc(var(--plate) / -2); top: calc(var(--plate) / -2); border-radius: 50%; border: .6cqw solid var(--chilli); transform: translateZ(3px); animation: burst .55s cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes burst { from { scale: .6; opacity: 1; } to { scale: 1.8; opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tray, .plate, .tray-scene { transition: none; }
+  .plate-in, .plate.ghost .plate-in { animation: none; }
+  .plate.ghost, .steam, .tray-comet, .burst { display: none; }
+}
