@@ -3,6 +3,10 @@
 Students order and pay from a phone. This is separate from the C circular-queue
 project in the rest of this repository, which is unchanged.
 
+**Live:** https://campus-bite-dsce.vercel.app · try the circular queue at
+https://campus-bite-dsce.vercel.app/#/how (no sign-in needed). Payments are
+pretend; no real money is taken.
+
 ## Run it
 
 Needs Node 24 or newer. In the `app` folder:
