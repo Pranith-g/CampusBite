@@ -83,6 +83,6 @@ After the capstone version was finished, we discussed a bigger idea at home: a c
 ## Verification
 
 - 94 automated tests pass (47 queue, 47 canteen), compiled with `-Wall -Wextra -pedantic` and no warnings
-- The ordering app has 59 automated tests (`npm test` in `app/`): sign-in, prices, tokens and the circular queue, stock, refunds and the wallet, calories, sign-up and the canteen code, favourites, combos, the Today summary
+- The ordering app has 62 automated tests (`npm test` in `app/`): sign-in, prices, tokens and the circular queue, stock, refunds and the wallet, calories, sign-up and the canteen code, favourites, combos, the Today summary, and "today" in India time on a UTC server
 - Every menu option and dashboard flow was run end to end: empty, full, duplicate, not found and invalid input
 - Each member has read and can explain every file before the viva
