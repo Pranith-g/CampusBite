@@ -251,7 +251,7 @@ export default function Menu({ menu, cart, favourites = [], onFavourite }) {
 
       <footer className="menu-foot">
         <IconCamera size={16} aria-hidden="true" />
-        <span>Food photos from Unsplash and Pexels, shown for illustration. <a href="#/credits">Who took them</a></span>
+        <span>Food photos from Unsplash, Pexels and Wikimedia Commons, shown for illustration. <a href="#/credits">Who took them</a></span>
       </footer>
 
       <DishSheet dish={open} menu={menu} cart={cart} combos={combos} onAddCombo={addCombo} onClose={() => setOpen(null)} />

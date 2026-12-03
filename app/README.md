@@ -85,8 +85,9 @@ Change them in `server/seed.js` to match your own canteen. The alert does not re
 
 ## Dish photos
 
-The photos in `web/public/food` are from Unsplash (unsplash.com) and Pexels
-(pexels.com), under the Unsplash License and the Pexels License: free to use,
+The photos in `web/public/food` are from Unsplash (unsplash.com), Pexels
+(pexels.com) and Wikimedia Commons, under the Unsplash License, the Pexels
+License and CC0 (public domain): free to use,
 including in apps, with no permission or payment needed. Credit is not required, but the photographers are still named
 in `web/src/photo-credits.json` and on the app's Photo credits page. They are
 not photos of this canteen's food. To use your own photo, replace the file
