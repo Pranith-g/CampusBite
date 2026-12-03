@@ -21,7 +21,7 @@ test('every dish has its own photo file, and there are no spare ones', () => {
 });
 
 test('every photo has one credit with a name, a free licence and a matching source', () => {
-  const site = { 'Unsplash License': 'https://unsplash.com/photos/', 'Pexels License': 'https://www.pexels.com/photo/' };
+  const site = { 'Unsplash License': 'https://unsplash.com/photos/', 'Pexels License': 'https://www.pexels.com/photo/', CC0: 'https://commons.wikimedia.org/wiki/File:' };
   assert.deepEqual(credits.map((c) => c.slug).sort(), dishPhotos);
   for (const c of credits) {
     assert.ok(c.author?.trim(), `${c.slug} names its photographer`);
